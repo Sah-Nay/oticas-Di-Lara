@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Painel profissional | Óticas Di Lara</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js" defer></script><script src="https://unpkg.com/lucide@latest" defer></script><script src="admin.js" defer></script>
+</head>
+<body class="admin-body">
+<header class="admin-header"><a class="brand" href="index.html"><i data-lucide="glasses"></i><span>DI LARA</span><small>ÓTICAS</small></a><span class="admin-header-label">PAINEL PROFISSIONAL</span><a class="text-link" href="index.html">Voltar ao site</a></header>
+
+<main class="admin-main">
+  <section class="login-card" id="loginPanel">
+    <span class="eyebrow">ACESSO RESTRITO</span><h1>Bem-vindo(a).</h1><p>Entre com seu ID profissional e sua senha.</p>
+    <form id="loginForm">
+      <div class="form-group"><label for="professionalId">ID profissional</label><input id="professionalId" autocomplete="username" placeholder="Ex.: PROF001" required maxlength="40"></div>
+      <div class="form-group"><label for="password">Senha</label><input id="password" type="password" autocomplete="current-password" placeholder="Sua senha" required></div>
+      <button class="button button-dark submit-button" type="submit">Entrar no painel <i data-lucide="log-in"></i></button>
+      <p class="form-message" id="loginMessage" role="status"></p>
+    </form>
+    <p class="login-note">O acesso é liberado somente para IDs cadastrados e vinculados a uma conta autorizada no Supabase.</p>
+  </section>
+
+  <section class="dashboard hidden" id="dashboard">
+    <div class="dashboard-heading"><div><span class="eyebrow">GESTÃO DA ÓTICA</span><h1>Painel administrativo</h1><p id="welcomeText">Área profissional</p></div><button class="button button-outline" id="logoutButton"><i data-lucide="log-out"></i> Sair</button></div>
+    <div class="stats-grid">
+      <article class="stat-card"><span>Agendadas</span><strong id="statScheduled">—</strong></article>
+      <article class="stat-card"><span>Confirmadas</span><strong id="statConfirmed">—</strong></article>
+      <article class="stat-card"><span>Concluídas</span><strong id="statDone">—</strong></article>
+      <article class="stat-card"><span>Clientes</span><strong id="statClients">—</strong></article>
+    </div>
+    <section class="admin-panel">
+      <div class="panel-heading"><div><h2>Agenda de consultas</h2><p>Filtre por dia e atualize o status dos atendimentos.</p></div><button class="button button-outline small-button" id="refreshButton"><i data-lucide="refresh-cw"></i> Atualizar</button></div>
+      <div class="toolbar"><div class="form-group compact"><label for="filterDate">Data da agenda</label><input type="date" id="filterDate"></div><div class="form-group compact"><label for="statusFilter">Status</label><select id="statusFilter"><option value="">Todos</option><option>Agendada</option><option>Confirmada</option><option>Concluída</option><option>Cancelada</option></select></div></div>
+      <div id="appointmentsList" class="appointments-list"><p class="empty-state">Entre no painel para carregar os agendamentos.</p></div>
+    </section>
+    <section class="admin-panel">
+      <div class="panel-heading"><div><h2>Clientes</h2><p>Pesquise pelo nome ou telefone.</p></div></div>
+      <div class="search-box"><i data-lucide="search"></i><input id="clientSearch" type="search" placeholder="Buscar cliente por nome ou telefone..."></div>
+      <div class="table-wrap"><table><thead><tr><th>Nome</th><th>Telefone</th><th>E-mail</th><th>Cadastro</th></tr></thead><tbody id="clientsTable"><tr><td colspan="4">Carregando...</td></tr></tbody></table></div>
+    </section>
+    <p class="admin-feedback" id="adminMessage" role="status" aria-live="polite"></p>
+  </section>
+</main>
+<footer class="admin-footer">© <span id="adminYear"></span> Óticas Di Lara · Sistema interno</footer>
+</body>
+</html>

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Óticas Di Lara — cuidado com a visão, qualidade e estilo.">
+  <title>Óticas Di Lara | Enxergar bem é viver melhor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=Playfair+Display:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js" defer></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="script.js" defer></script>
+</head>
+<body>
+<header class="header">
+  <a class="brand" href="#inicio" aria-label="Óticas Di Lara - início">
+    <i data-lucide="glasses"></i><span>DI LARA</span><small>ÓTICAS</small>
+  </a>
+  <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-expanded="false"><i data-lucide="menu"></i></button>
+  <nav class="nav" id="nav">
+    <a href="#inicio">Início</a><a href="#colecoes">Coleções</a><a href="#diferenciais">Diferenciais</a><a href="#agendamento">Agendamento</a><a href="#contato">Contato</a>
+  </nav>
+  <a class="header-button" href="#agendamento"><i data-lucide="calendar-days"></i> Agende sua consulta</a>
+</header>
+
+<main>
+<section class="hero" id="inicio" aria-label="Apresentação">
+  <div class="hero-slides" aria-hidden="true">
+    <div class="hero-slide active" style="background-image:url('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=2000&q=90')"></div>
+    <div class="hero-slide" style="background-image:url('https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=2000&q=90')"></div>
+  </div>
+  <div class="hero-content">
+    <span class="eyebrow">ÓTICAS DI LARA</span>
+    <h1>Enxergar bem<br>é viver melhor.</h1>
+    <p>Cuidado, qualidade e estilo em cada detalhe.</p>
+    <a href="#agendamento" class="button button-dark">Agende sua consulta <i data-lucide="arrow-right"></i></a>
+  </div>
+  <div class="hero-indicator">
+    <button class="active" data-slide="0" aria-label="Mostrar primeira imagem"></button>
+    <button data-slide="1" aria-label="Mostrar segunda imagem"></button>
+  </div>
+</section>
+
+<section class="benefits" id="diferenciais">
+  <article class="benefit"><i data-lucide="gem"></i><p>Armações de<br>qualidade</p></article>
+  <article class="benefit"><i data-lucide="glasses"></i><p>Atendimento<br>personalizado</p></article>
+  <article class="benefit"><i data-lucide="shield-check"></i><p>Cuidado em<br>cada escolha</p></article>
+  <article class="benefit"><i data-lucide="heart-handshake"></i><p>Atenção à sua<br>necessidade</p></article>
+</section>
+
+<section class="collections section" id="colecoes">
+  <div class="collection-intro">
+    <span class="eyebrow">NOSSAS COLEÇÕES</span>
+    <h2>Estilo em<br>todos os detalhes.</h2>
+    <p>Descubra armações que combinam com sua personalidade.</p>
+    <a href="#agendamento" class="button button-outline">Encontre seu estilo <i data-lucide="arrow-right"></i></a>
+  </div>
+  <div class="collection-grid">
+    <article class="product"><img src="https://images.unsplash.com/photo-1574258495973-f010dfbb5371?auto=format&fit=crop&w=800&q=85" alt="Óculos de armação elegante"><h3>Minimal</h3><p>Leveza e sofisticação.</p></article>
+    <article class="product"><img src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=85" alt="Óculos de estilo contemporâneo"><h3>Urban</h3><p>Modernidade em foco.</p></article>
+    <article class="product"><img src="https://images.unsplash.com/photo-1508296695146-257a814070b4?auto=format&fit=crop&w=800&q=85" alt="Óculos de estilo clássico"><h3>Classic</h3><p>Elegância atemporal.</p></article>
+  </div>
+</section>
+
+<section class="appointment" id="agendamento">
+  <div class="appointment-image" role="img" aria-label="Óculos em uma composição de fotografia"></div>
+  <div class="appointment-content">
+    <div>
+      <span class="eyebrow">AGENDE SEU ATENDIMENTO</span>
+      <h2>Seu cuidado visual<br>começa aqui.</h2>
+      <p>Escolha uma data e um horário disponíveis. Nossa equipe receberá sua solicitação e poderá confirmar o atendimento.</p>
+      <a href="#formulario" class="button button-dark">Solicitar agendamento <i data-lucide="arrow-right"></i></a>
+    </div>
+    <aside class="appointment-info"><i data-lucide="calendar-clock"></i><h3>Atendimento<br>com hora marcada</h3><p>Consulte os horários disponíveis no formulário.</p></aside>
+  </div>
+</section>
+
+<section class="booking-section section" id="formulario">
+  <div class="booking-container">
+    <span class="eyebrow">ÓTICAS DI LARA</span>
+    <h2>Agende seu atendimento.</h2>
+    <p>Preencha os dados. A solicitação será registrada em nosso sistema.</p>
+    <form id="bookingForm">
+      <div class="form-group"><label for="name">Nome completo</label><input id="name" name="name" autocomplete="name" maxlength="120" required placeholder="Seu nome"></div>
+      <div class="form-row">
+        <div class="form-group"><label for="phone">Telefone / WhatsApp</label><input id="phone" name="phone" type="tel" autocomplete="tel" required maxlength="16" placeholder="(11) 99999-9999"></div>
+        <div class="form-group"><label for="email">E-mail (opcional)</label><input id="email" name="email" type="email" autocomplete="email" maxlength="160" placeholder="voce@email.com"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label for="date">Data desejada</label><input id="date" name="date" type="date" required></div>
+        <div class="form-group"><label for="time">Horário disponível</label><select id="time" name="time" required><option value="">Escolha uma data primeiro</option></select></div>
+      </div>
+      <div class="form-group"><label for="service">Tipo de atendimento</label><select id="service" name="service" required><option value="">Selecione</option><option>Avaliação visual</option><option>Escolha de armações</option><option>Manutenção de óculos</option><option>Retirada de pedido</option><option>Outros assuntos</option></select></div>
+      <button class="button button-dark submit-button" type="submit">Enviar solicitação <i data-lucide="arrow-right"></i></button>
+      <p class="form-message" id="formMessage" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer class="footer" id="contato">
+  <div class="footer-top">
+    <a class="brand footer-brand" href="#inicio"><i data-lucide="glasses"></i><span>DI LARA</span><small>ÓTICAS</small></a>
+    <nav class="footer-nav"><a href="#inicio">Início</a><a href="#colecoes">Coleções</a><a href="#diferenciais">Diferenciais</a><a href="#agendamento">Agendamento</a></nav>
+    <div class="social"><a href="#" aria-label="Instagram"><i data-lucide="instagram"></i></a><a href="#" aria-label="WhatsApp"><i data-lucide="message-circle"></i></a></div>
+  </div>
+  <div class="footer-bottom"><p>© <span id="year"></span> Óticas Di Lara. Todos os direitos reservados.</p><a href="admin.html">Área do profissional</a></div>
+</footer>
+</body>
+</html>
