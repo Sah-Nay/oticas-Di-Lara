@@ -156,11 +156,11 @@ revoke all on function public.horarios_ocupados(date) from public;
 grant execute on function public.horarios_ocupados(date) to anon, authenticated;
 
 -- NOTAS DE CONFIGURAÇÃO:
--- 1. Em Authentication > Users, crie os usuários:
---    cassia@login.otikadilara.com e fun02@login.otikadilara.com.
---    Defina as senhas no painel do Supabase; não armazene senhas neste arquivo.
---    Prefira uma senha diferente para cada pessoa.
--- 2. Depois de criar ambos, execute este bloco para vinculá-los aos IDs profissionais:
+-- 1. Em Authentication > Users, crie/ confira estas contas e suas senhas:
+--    cassia@login.otikadilara.com (ID profissional: Cassia)
+--    fun02@login.otikadilara.com  (ID profissional: Fun02)
+--    As senhas são definidas no Supabase Auth, nunca neste arquivo.
+-- 2. Execute este bloco depois de confirmar que as duas contas existem:
 do $$
 declare
   v_cassia uuid;
@@ -168,21 +168,43 @@ declare
 begin
   select id into v_cassia
     from auth.users
-    where email = 'cassia@login.otikadilara.com';
+    where lower(email) = 'cassia@login.otikadilara.com';
   select id into v_fun02
     from auth.users
-    where email = 'fun02@login.otikadilara.com';
+    where lower(email) = 'fun02@login.otikadilara.com';
 
   if v_cassia is null or v_fun02 is null then
-    raise exception 'Crie os dois usuários no Supabase Auth antes de vinculá-los.';
+    raise exception 'Confira em Authentication > Users os e-mails cassia@login.otikadilara.com e fun02@login.otikadilara.com.';
+  end if;
+
+  if exists (
+    select 1 from public.profissionais
+    where auth_user_id = v_cassia and id_profissional <> 'Cassia'
+  ) or exists (
+    select 1 from public.profissionais
+    where auth_user_id = v_fun02 and id_profissional <> 'Fun02'
+  ) then
+    raise exception 'Uma dessas contas Auth já está vinculada a outro ID profissional; revise o cadastro antes de continuar.';
   end if;
 
   insert into public.profissionais (auth_user_id, id_profissional, nome)
   values
     (v_cassia, 'Cassia', 'Cassia'),
-    (v_fun02, 'Fun02', 'Fun02');
-end
+    (v_fun02, 'Fun02', 'Fun02')
+  on conflict (id_profissional) do update
+    set auth_user_id = excluded.auth_user_id,
+        nome = excluded.nome,
+        ativo = true;
+end;
 $$;
--- 3. Para desativar um acesso:
--- update public.profissionais set ativo = false where id_profissional = 'PROF001';
--- 4. Ajuste a disponibilidade, os dias e os horários conforme o expediente real da ótica.
+
+-- Confira se os dois acessos estão vinculados e ativos:
+select p.id_profissional, p.nome, p.ativo, u.email
+from public.profissionais p
+join auth.users u on u.id = p.auth_user_id
+where p.id_profissional in ('Cassia', 'Fun02')
+order by p.id_profissional;
+
+-- Para desativar um acesso:
+-- update public.profissionais set ativo = false where id_profissional = 'Cassia';
+-- update public.profissionais set ativo = false where id_profissional = 'Fun02';
