@@ -78,6 +78,10 @@ with check (exists (
   where p.auth_user_id = (select auth.uid()) and p.ativo = true
 ));
 
+-- Privilégios SQL necessários; as políticas RLS continuam limitando as linhas.
+grant select on public.profissionais, public.clientes to authenticated;
+grant select, update on public.consultas to authenticated;
+
 -- Função pública: recebe solicitação sem expor tabelas nem dados de outros clientes.
 create or replace function public.agendar_consulta(
   p_nome text,
