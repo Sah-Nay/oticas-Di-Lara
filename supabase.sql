@@ -1,4 +1,4 @@
--- ÓTICAS DI LARA — esquema inicial para Supabase/PostgreSQL
+ -- ÓTICAS DI LARA — esquema inicial para Supabase/PostgreSQL
 -- Execute no SQL Editor de um projeto novo ou adapte com cuidado ao banco existente.
 -- A chave service_role NUNCA deve ser colocada no navegador.
 
@@ -156,12 +156,33 @@ revoke all on function public.horarios_ocupados(date) from public;
 grant execute on function public.horarios_ocupados(date) to anon, authenticated;
 
 -- NOTAS DE CONFIGURAÇÃO:
--- 1. Crie o usuário em Authentication > Users com e-mail técnico, ex.:
---    prof001@login.otikadilara.com e uma senha forte definida por você.
--- 2. Copie o UUID desse usuário e execute o INSERT abaixo substituindo os valores:
--- insert into public.profissionais (auth_user_id, id_profissional, nome)
--- values ('UUID_DO_USUARIO_AUTH', 'PROF001', 'Nome do profissional');
--- 3. Para adicionar profissionais, repita a criação de usuário e o INSERT.
--- 4. Para desativar um acesso:
+-- 1. Em Authentication > Users, crie os usuários:
+--    cassia@login.otikadilara.com e fun02@login.otikadilara.com.
+--    Defina as senhas no painel do Supabase; não armazene senhas neste arquivo.
+--    Prefira uma senha diferente para cada pessoa.
+-- 2. Depois de criar ambos, execute este bloco para vinculá-los aos IDs profissionais:
+do $$
+declare
+  v_cassia uuid;
+  v_fun02 uuid;
+begin
+  select id into v_cassia
+    from auth.users
+    where email = 'cassia@login.otikadilara.com';
+  select id into v_fun02
+    from auth.users
+    where email = 'fun02@login.otikadilara.com';
+
+  if v_cassia is null or v_fun02 is null then
+    raise exception 'Crie os dois usuários no Supabase Auth antes de vinculá-los.';
+  end if;
+
+  insert into public.profissionais (auth_user_id, id_profissional, nome)
+  values
+    (v_cassia, 'Cassia', 'Cassia'),
+    (v_fun02, 'Fun02', 'Fun02');
+end
+$$;
+-- 3. Para desativar um acesso:
 -- update public.profissionais set ativo = false where id_profissional = 'PROF001';
--- 5. Ajuste a disponibilidade, os dias e os horários conforme o expediente real da ótica.
+-- 4. Ajuste a disponibilidade, os dias e os horários conforme o expediente real da ótica.
