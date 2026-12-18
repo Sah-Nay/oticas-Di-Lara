@@ -111,15 +111,15 @@ begin
     raise exception 'A data informada já passou.';
   end if;
 
-  if extract(dow from p_data) = 0 then
-    raise exception 'Não há atendimento aos domingos.';
+  if extract(isodow from p_data) <> 3 then
+    raise exception 'Os atendimentos estão disponíveis somente às quartas-feiras.';
   end if;
 
   if p_horario not in (
-    time '09:00', time '10:00', time '11:00', time '13:00',
-    time '14:00', time '15:00', time '16:00', time '17:00', time '18:00'
+    time '17:00', time '17:20', time '17:40', time '18:00',
+    time '18:20', time '18:40', time '19:00'
   ) then
-    raise exception 'Horário inválido.';
+    raise exception 'Horário inválido. Os horários são das 17:00 às 19:00, em intervalos de 20 minutos.';
   end if;
 
   insert into public.clientes (nome, telefone, email)
