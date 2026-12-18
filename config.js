@@ -1,14 +1,43 @@
-// Configure com os dados públicos do seu projeto Supabase.
-// Use somente a chave publishable/anon. NUNCA coloque service_role ou secret aqui.
+/*
+ * Supabase — Óticas Di Lara
+ * Use somente a chave publishable no navegador.
+ * Nunca coloque uma secret/service_role key neste arquivo.
+ */
 window.DI_LARA_CONFIG = {
-    SUPABASE_URL: "COLOQUE_AQUI_A_URL_DO_PROJETO",
-    SUPABASE_ANON_KEY: "COLOQUE_AQUI_A_CHAVE_PUBLICA",
-    // O login usa um e-mail técnico derivado do ID profissional.
-    // Crie no Supabase Auth o usuário PROF001@login.otikadilara.com, por exemplo.
-    STAFF_LOGIN_DOMAIN: "login.otikadilara.com"
+  SUPABASE_URL: "https://fpcmfobwexevvdkyuzkl.supabase.co",
+  SUPABASE_ANON_KEY: "sb_publishable_KIlB5gU-cPLwsDyMIV-3Jw_qmgI5-wJ",
+  STAFF_LOGIN_DOMAIN: "login.otikadilara.com"
 };
 
-window.diLaraSupabase = window.supabase.createClient(
-    window.DI_LARA_CONFIG.SUPABASE_URL,
-    window.DI_LARA_CONFIG.SUPABASE_ANON_KEY
-);
+(() => {
+  const cfg = window.DI_LARA_CONFIG;
+  const configured =
+    /^https:\/\/[^/]+\.supabase\.co$/.test(cfg.SUPABASE_URL) &&
+    /^sb_publishable_/.test(cfg.SUPABASE_ANON_KEY);
+
+  if (!window.supabase?.createClient) {
+    console.error("Biblioteca Supabase JS não foi carregada.");
+    return;
+  }
+  if (!configured) {
+    console.warn("Confira SUPABASE_URL e SUPABASE_ANON_KEY em config.js.");
+    return;
+  }
+
+  try {
+    window.diLaraSupabase = window.supabase.createClient(
+      cfg.SUPABASE_URL,
+      cfg.SUPABASE_ANON_KEY,
+      {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      }
+    );
+    console.info("Supabase inicializado para Óticas Di Lara.");
+  } catch (error) {
+    console.error("Não foi possível inicializar o Supabase:", error);
+  }
+})();
