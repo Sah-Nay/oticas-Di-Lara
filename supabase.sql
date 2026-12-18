@@ -1,11 +1,7 @@
--- ÓTICAS DI LARA — Supabase / PostgreSQL
--- Execute no SQL Editor do projeto Supabase.
--- Este script NÃO cria usuários no Auth nem define senhas.
--- No navegador use somente a chave publishable/anon. Nunca use service_role.
+ -- ÓTICAS DI LARA — esquema inicial para Supabase/PostgreSQL
+-- Execute no SQL Editor de um projeto novo ou adapte com cuidado ao banco existente.
+-- A chave service_role NUNCA deve ser colocada no navegador.
 
-begin;
-
--- 1) Tabelas
 create table if not exists public.clientes (
   id bigint generated always as identity primary key,
   codigo_cliente text unique,
@@ -15,6 +11,9 @@ create table if not exists public.clientes (
   criado_em timestamptz not null default now()
 );
 
+create unique index if not exists clientes_telefone_unique
+  on public.clientes (telefone);
+
 create table if not exists public.consultas (
   id bigint generated always as identity primary key,
   cliente_id bigint not null references public.clientes(id),
@@ -22,9 +21,14 @@ create table if not exists public.consultas (
   horario time not null,
   servico text not null,
   status text not null default 'Agendada'
-    check (status in ('Agendada', 'Confirmada', 'Concluída', 'Cancelada')),
+    check (status in ('Agendada','Confirmada','Concluída','Cancelada')),
   criado_em timestamptz not null default now()
 );
+
+-- Apenas um agendamento ativo por data/horário. Consultas canceladas liberam o horário.
+create unique index if not exists consultas_horario_ativo_unique
+  on public.consultas (data_consulta, horario)
+  where status <> 'Cancelada';
 
 create table if not exists public.profissionais (
   id bigint generated always as identity primary key,
@@ -35,88 +39,50 @@ create table if not exists public.profissionais (
   criado_em timestamptz not null default now()
 );
 
--- Índices usados pelo agendamento e pelo painel.
-create unique index if not exists clientes_telefone_unique
-  on public.clientes (telefone);
-
-create unique index if not exists consultas_horario_ativo_unique
-  on public.consultas (data_consulta, horario)
-  where status <> 'Cancelada';
-
-create index if not exists consultas_cliente_id_idx
-  on public.consultas (cliente_id);
-
-create index if not exists consultas_data_horario_idx
-  on public.consultas (data_consulta, horario);
-
--- 2) RLS: tabelas não ficam públicas.
 alter table public.clientes enable row level security;
 alter table public.consultas enable row level security;
 alter table public.profissionais enable row level security;
 
-drop policy if exists "profissionais ativos leem cadastro de profissionais"
-  on public.profissionais;
+-- Nenhuma política pública de leitura/escrita é criada.
+-- Profissionais autenticados e ativos podem consultar e gerenciar registros.
+drop policy if exists "profissionais ativos leem cadastro de profissionais" on public.profissionais;
 create policy "profissionais ativos leem cadastro de profissionais"
-on public.profissionais
-for select to authenticated
+on public.profissionais for select to authenticated
 using (auth_user_id = (select auth.uid()) and ativo = true);
 
-drop policy if exists "profissionais ativos leem clientes"
-  on public.clientes;
+drop policy if exists "profissionais ativos leem clientes" on public.clientes;
 create policy "profissionais ativos leem clientes"
-on public.clientes
-for select to authenticated
-using (
-  exists (
-    select 1
-    from public.profissionais p
-    where p.auth_user_id = (select auth.uid())
-      and p.ativo = true
-  )
-);
+on public.clientes for select to authenticated
+using (exists (
+  select 1 from public.profissionais p
+  where p.auth_user_id = (select auth.uid()) and p.ativo = true
+));
 
-drop policy if exists "profissionais ativos leem consultas"
-  on public.consultas;
+drop policy if exists "profissionais ativos leem consultas" on public.consultas;
 create policy "profissionais ativos leem consultas"
-on public.consultas
-for select to authenticated
-using (
-  exists (
-    select 1
-    from public.profissionais p
-    where p.auth_user_id = (select auth.uid())
-      and p.ativo = true
-  )
-);
+on public.consultas for select to authenticated
+using (exists (
+  select 1 from public.profissionais p
+  where p.auth_user_id = (select auth.uid()) and p.ativo = true
+));
 
-drop policy if exists "profissionais ativos atualizam consultas"
-  on public.consultas;
+drop policy if exists "profissionais ativos atualizam consultas" on public.consultas;
 create policy "profissionais ativos atualizam consultas"
-on public.consultas
-for update to authenticated
-using (
-  exists (
-    select 1
-    from public.profissionais p
-    where p.auth_user_id = (select auth.uid())
-      and p.ativo = true
-  )
-)
-with check (
-  exists (
-    select 1
-    from public.profissionais p
-    where p.auth_user_id = (select auth.uid())
-      and p.ativo = true
-  )
-);
+on public.consultas for update to authenticated
+using (exists (
+  select 1 from public.profissionais p
+  where p.auth_user_id = (select auth.uid()) and p.ativo = true
+))
+with check (exists (
+  select 1 from public.profissionais p
+  where p.auth_user_id = (select auth.uid()) and p.ativo = true
+));
 
--- Permissões SQL; RLS continua limitando quais linhas podem ser acessadas.
-grant usage on schema public to anon, authenticated;
+-- Privilégios SQL necessários; as políticas RLS continuam limitando as linhas.
 grant select on public.profissionais, public.clientes to authenticated;
 grant select, update on public.consultas to authenticated;
 
--- 3) Agendamento público via RPC, sem liberar acesso direto às tabelas.
+-- Função pública: recebe solicitação sem expor tabelas nem dados de outros clientes.
 create or replace function public.agendar_consulta(
   p_nome text,
   p_telefone text,
@@ -129,15 +95,14 @@ returns json
 language plpgsql
 security definer
 set search_path = ''
-as $function$
+as $$
 declare
   v_cliente_id bigint;
   v_consulta_id bigint;
 begin
   if nullif(trim(p_nome), '') is null
-     or nullif(regexp_replace(coalesce(p_telefone, ''), '\D', '', 'g'), '') is null
-     or p_data is null
-     or p_horario is null
+     or nullif(regexp_replace(coalesce(p_telefone,''), '\D', '', 'g'), '') is null
+     or p_data is null or p_horario is null
      or nullif(trim(p_servico), '') is null then
     raise exception 'Preencha todos os campos obrigatórios.';
   end if;
@@ -151,130 +116,99 @@ begin
   end if;
 
   if p_horario not in (
-    time '09:00', time '10:00', time '11:00',
-    time '13:00', time '14:00', time '15:00',
-    time '16:00', time '17:00', time '18:00'
+    time '09:00', time '10:00', time '11:00', time '13:00',
+    time '14:00', time '15:00', time '16:00', time '17:00', time '18:00'
   ) then
     raise exception 'Horário inválido.';
   end if;
 
   insert into public.clientes (nome, telefone, email)
-  values (
-    trim(p_nome),
-    trim(p_telefone),
-    nullif(trim(p_email), '')
-  )
+  values (trim(p_nome), trim(p_telefone), nullif(trim(p_email), ''))
   on conflict (telefone) do update
     set nome = excluded.nome,
         email = coalesce(excluded.email, public.clientes.email)
   returning id into v_cliente_id;
 
-  insert into public.consultas (
-    cliente_id, data_consulta, horario, servico, status
-  )
-  values (
-    v_cliente_id, p_data, p_horario, trim(p_servico), 'Agendada'
-  )
+  insert into public.consultas (cliente_id, data_consulta, horario, servico, status)
+  values (v_cliente_id, p_data, p_horario, trim(p_servico), 'Agendada')
   returning id into v_consulta_id;
 
-  return json_build_object(
-    'sucesso', true,
-    'consulta_id', v_consulta_id
-  );
+  return json_build_object('sucesso', true, 'consulta_id', v_consulta_id);
 exception
   when unique_violation then
     raise exception 'Este horário já foi reservado. Escolha outro horário.';
 end;
-$function$;
+$$;
 
-revoke all on function
-  public.agendar_consulta(text, text, text, date, time, text)
-  from public;
-grant execute on function
-  public.agendar_consulta(text, text, text, date, time, text)
-  to anon, authenticated;
+revoke all on function public.agendar_consulta(text,text,text,date,time,text) from public;
+grant execute on function public.agendar_consulta(text,text,text,date,time,text) to anon, authenticated;
 
--- 4) Disponibiliza somente os horários ocupados, sem dados pessoais.
+-- Retorna somente horários ocupados, sem nomes, telefones ou outros dados pessoais.
 create or replace function public.horarios_ocupados(p_data date)
 returns table (horario time)
 language sql
 security definer
 set search_path = ''
-as $function$
+as $$
   select c.horario
   from public.consultas c
-  where c.data_consulta = p_data
-    and c.status <> 'Cancelada'
+  where c.data_consulta = p_data and c.status <> 'Cancelada'
   order by c.horario;
-$function$;
+$$;
 
 revoke all on function public.horarios_ocupados(date) from public;
-grant execute on function public.horarios_ocupados(date)
-  to anon, authenticated;
+grant execute on function public.horarios_ocupados(date) to anon, authenticated;
 
--- 5) Vincula contas já criadas em Authentication > Users.
--- O login no site transforma o ID digitado em:
--- Cassia -> cassia@login.otikadilara.com
--- Fun02  -> fun02@login.otikadilara.com
-do $block$
+-- NOTAS DE CONFIGURAÇÃO:
+-- 1. Em Authentication > Users, crie/ confira estas contas e suas senhas:
+--    cassia@login.otikadilara.com (ID profissional: Cassia)
+--    fun02@login.otikadilara.com  (ID profissional: Fun02)
+--    As senhas são definidas no Supabase Auth, nunca neste arquivo.
+-- 2. Execute este bloco depois de confirmar que as duas contas existem:
+do $$
 declare
   v_cassia uuid;
   v_fun02 uuid;
 begin
   select id into v_cassia
-  from auth.users
-  where lower(email) = 'cassia@login.otikadilara.com';
-
+    from auth.users
+    where lower(email) = 'cassia@login.otikadilara.com';
   select id into v_fun02
-  from auth.users
-  where lower(email) = 'fun02@login.otikadilara.com';
+    from auth.users
+    where lower(email) = 'fun02@login.otikadilara.com';
 
   if v_cassia is null or v_fun02 is null then
-    raise exception
-      'Não encontrei as duas contas. Em Authentication > Users, confirme cassia@login.otikadilara.com e fun02@login.otikadilara.com.';
+    raise exception 'Confira em Authentication > Users os e-mails cassia@login.otikadilara.com e fun02@login.otikadilara.com.';
   end if;
 
-  -- Impede trocar silenciosamente o vínculo de uma conta que já pertença
-  -- a outro profissional.
   if exists (
     select 1 from public.profissionais
-    where auth_user_id = v_cassia
-      and id_profissional <> 'Cassia'
+    where auth_user_id = v_cassia and id_profissional <> 'Cassia'
   ) or exists (
     select 1 from public.profissionais
-    where auth_user_id = v_fun02
-      and id_profissional <> 'Fun02'
+    where auth_user_id = v_fun02 and id_profissional <> 'Fun02'
   ) then
-    raise exception
-      'Uma das contas já está vinculada a outro ID profissional. Revise public.profissionais antes de executar novamente.';
+    raise exception 'Uma dessas contas Auth já está vinculada a outro ID profissional; revise o cadastro antes de continuar.';
   end if;
 
-  insert into public.profissionais (auth_user_id, id_profissional, nome, ativo)
+  insert into public.profissionais (auth_user_id, id_profissional, nome)
   values
-    (v_cassia, 'Cassia', 'Cassia', true),
-    (v_fun02, 'Fun02', 'Fun02', true)
+    (v_cassia, 'Cassia', 'Cassia'),
+    (v_fun02, 'Fun02', 'Fun02')
   on conflict (id_profissional) do update
     set auth_user_id = excluded.auth_user_id,
         nome = excluded.nome,
         ativo = true;
 end;
-$block$;
+$$;
 
-commit;
-
--- 6) Diagnóstico: deve retornar exatamente Cassia e Fun02, ambos ativos,
--- com os respectivos e-mails e auth_user_id.
-select
-  p.id_profissional,
-  p.nome,
-  p.ativo,
-  p.auth_user_id,
-  u.email,
-  u.email_confirmed_at
+-- Confira se os dois acessos estão vinculados e ativos:
+select p.id_profissional, p.nome, p.ativo, u.email
 from public.profissionais p
-left join auth.users u on u.id = p.auth_user_id
+join auth.users u on u.id = p.auth_user_id
 where p.id_profissional in ('Cassia', 'Fun02')
 order by p.id_profissional;
 
--- Se o resultado acima estiver correto, os dois profissionais estão
--- vinculados. Cada um ainda precisa entrar usando a própria senha do Auth.
+-- Para desativar um acesso:
+-- update public.profissionais set ativo = false where id_profissional = 'Cassia';
+-- update public.profissionais set ativo = false where id_profissional = 'Fun02';

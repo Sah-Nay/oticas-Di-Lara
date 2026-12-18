@@ -1,7 +1,6 @@
 /*
- * Supabase — Óticas Di Lara
- * Use somente a chave publishable no navegador.
- * Nunca coloque uma secret/service_role key neste arquivo.
+ * Configuração do Supabase — Óticas Di Lara
+ * Chave publishable destinada ao navegador. Nunca use service_role/secret aqui.
  */
 window.DI_LARA_CONFIG = {
   SUPABASE_URL: "https://fpcmfobwexevvdkyuzkl.supabase.co",
@@ -11,33 +10,20 @@ window.DI_LARA_CONFIG = {
 
 (() => {
   const cfg = window.DI_LARA_CONFIG;
-  const configured =
-    /^https:\/\/[^/]+\.supabase\.co$/.test(cfg.SUPABASE_URL) &&
-    /^sb_publishable_/.test(cfg.SUPABASE_ANON_KEY);
-
-  if (!window.supabase?.createClient) {
-    console.error("Biblioteca Supabase JS não foi carregada.");
+  if (!window.supabase || typeof window.supabase.createClient !== "function") {
+    console.error("Supabase JS não carregou. Verifique sua conexão com a internet/CDN.");
     return;
   }
-  if (!configured) {
-    console.warn("Confira SUPABASE_URL e SUPABASE_ANON_KEY em config.js.");
+  if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY ||
+      cfg.SUPABASE_URL.includes("COLOQUE_AQUI") ||
+      cfg.SUPABASE_ANON_KEY.includes("COLOQUE_AQUI")) {
+    console.error("Configure SUPABASE_URL e SUPABASE_ANON_KEY em config.js.");
     return;
   }
-
-  try {
-    window.diLaraSupabase = window.supabase.createClient(
-      cfg.SUPABASE_URL,
-      cfg.SUPABASE_ANON_KEY,
-      {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: true
-        }
-      }
-    );
-    console.info("Supabase inicializado para Óticas Di Lara.");
-  } catch (error) {
-    console.error("Não foi possível inicializar o Supabase:", error);
-  }
+  window.diLaraSupabase = window.supabase.createClient(
+    cfg.SUPABASE_URL,
+    cfg.SUPABASE_ANON_KEY,
+    { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+  );
+  console.info("Conexão Supabase inicializada.");
 })();
