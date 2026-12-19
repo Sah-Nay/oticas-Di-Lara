@@ -44,7 +44,7 @@ document.addEventListener("DOMContentLoaded", () => {
     feedback(adminMessage, "Atualizando dados...");
     const [{ data: appointments, error: aErr }, { data: clients, error: cErr }] = await Promise.all([
       db.from("consultas").select("id,status,data_consulta,horario,servico,clientes(nome,telefone,email)").order("data_consulta", { ascending: true }).order("horario", { ascending: true }),
-      db.from("clientes").select("id,nome,telefone,email,criado_em").order("criado_em", { ascending: false })
+      db.from("clientes").select("id,nome,telefone,email,criado_em,consultas(data_consulta,horario,criado_em)").order("criado_em", { ascending: false })
     ]);
     if (aErr || cErr) { feedback(adminMessage, "Erro ao carregar dados. Verifique as políticas RLS.", "error"); console.error(aErr || cErr); return; }
     clientsCache = clients || [];
@@ -58,7 +58,22 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderClients() {
     const q = $("#clientSearch").value.trim().toLocaleLowerCase("pt-BR");
     const rows = clientsCache.filter(c => `${c.nome} ${c.telefone} ${c.email || ""}`.toLocaleLowerCase("pt-BR").includes(q));
-    $("#clientsTable").innerHTML = rows.length ? rows.map(c => `<tr><td>${escapeHTML(c.nome)}</td><td>${escapeHTML(c.telefone)}</td><td>${escapeHTML(c.email || "—")}</td><td>${c.criado_em ? new Date(c.criado_em).toLocaleDateString("pt-BR") : "—"}</td></tr>`).join("") : '<tr><td colspan="4">Nenhum cliente encontrado.</td></tr>';
+    $("#clientsTable").innerHTML = rows.length ? rows.map(c => {
+      const bookings = (c.consultas || []).slice().sort((a, b) =>
+        `${a.data_consulta} ${a.horario}`.localeCompare(`${b.data_consulta} ${b.horario}`)
+      );
+      const clientCells = `<td>${escapeHTML(c.nome)}</td><td>${escapeHTML(c.telefone)}</td><td>${escapeHTML(c.email || "—")}</td>`;
+      if (!bookings.length) return `<tr>${clientCells}<td>—</td><td>—</td><td>—</td></tr>`;
+      return bookings.map(booking => {
+        const appointmentDate = booking.data_consulta
+          ? new Date(`${booking.data_consulta}T12:00:00`).toLocaleDateString("pt-BR")
+          : "—";
+        const bookedAt = booking.criado_em
+          ? new Date(booking.criado_em).toLocaleString("pt-BR")
+          : "—";
+        return `<tr>${clientCells}<td>${appointmentDate}</td><td>${escapeHTML(String(booking.horario || "").slice(0,5) || "—")}</td><td>${bookedAt}</td></tr>`;
+      }).join("");
+    }).join("") : '<tr><td colspan="6">Nenhum cliente encontrado.</td></tr>';
   }
   async function loadAppointments() {
     const date = $("#filterDate").value, status = $("#statusFilter").value;
