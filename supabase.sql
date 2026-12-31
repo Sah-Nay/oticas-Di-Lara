@@ -8,6 +8,11 @@ create table if not exists public.clientes (
   nome text not null,
   telefone text not null,
   email text,
+  data_nascimento date,
+  grau text,
+  fez_oculos boolean,
+  valor_oculos numeric(10,2),
+  observacoes text,
   criado_em timestamptz not null default now()
 );
 
@@ -22,8 +27,32 @@ create table if not exists public.consultas (
   servico text not null,
   status text not null default 'Agendada'
     check (status in ('Agendada','Confirmada','Concluída','Cancelada')),
+  compareceu boolean,
   criado_em timestamptz not null default now()
 );
+
+-- Reexecute este arquivo no SQL Editor para aplicar a ficha em projetos existentes.
+alter table public.clientes add column if not exists data_nascimento date;
+alter table public.clientes add column if not exists grau text;
+alter table public.clientes add column if not exists fez_oculos boolean;
+alter table public.clientes add column if not exists valor_oculos numeric(10,2);
+alter table public.clientes add column if not exists observacoes text;
+alter table public.consultas add column if not exists compareceu boolean;
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'clientes_valor_oculos_nonnegative'
+      and conrelid = 'public.clientes'::regclass
+  ) then
+    alter table public.clientes
+      add constraint clientes_valor_oculos_nonnegative
+      check (valor_oculos is null or valor_oculos >= 0);
+  end if;
+end;
+$$;
 
 -- Apenas um agendamento ativo por data/horário. Consultas canceladas liberam o horário.
 create unique index if not exists consultas_horario_ativo_unique
@@ -58,6 +87,18 @@ using (exists (
   where p.auth_user_id = (select auth.uid()) and p.ativo = true
 ));
 
+drop policy if exists "profissionais ativos atualizam clientes" on public.clientes;
+create policy "profissionais ativos atualizam clientes"
+on public.clientes for update to authenticated
+using (exists (
+  select 1 from public.profissionais p
+  where p.auth_user_id = (select auth.uid()) and p.ativo = true
+))
+with check (exists (
+  select 1 from public.profissionais p
+  where p.auth_user_id = (select auth.uid()) and p.ativo = true
+));
+
 drop policy if exists "profissionais ativos leem consultas" on public.consultas;
 create policy "profissionais ativos leem consultas"
 on public.consultas for select to authenticated
@@ -79,8 +120,84 @@ with check (exists (
 ));
 
 -- Privilégios SQL necessários; as políticas RLS continuam limitando as linhas.
-grant select on public.profissionais, public.clientes to authenticated;
+grant select on public.clientes to authenticated;
+grant update (data_nascimento, grau, fez_oculos, valor_oculos, observacoes)
+  on public.clientes to authenticated;
+grant select on public.profissionais to authenticated;
 grant select, update on public.consultas to authenticated;
+
+create or replace function public.salvar_ficha_cliente(
+  p_cliente_id bigint,
+  p_data_nascimento date,
+  p_grau text,
+  p_fez_oculos boolean,
+  p_valor_oculos numeric,
+  p_observacoes text,
+  p_comparecimentos jsonb
+)
+returns void
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_comparecimento jsonb;
+  v_consulta_id bigint;
+  v_compareceu boolean;
+begin
+  if auth.uid() is null or not exists (
+    select 1
+    from public.profissionais p
+    where p.auth_user_id = auth.uid() and p.ativo = true
+  ) then
+    raise exception 'Acesso não autorizado.';
+  end if;
+
+  if p_data_nascimento > current_date then
+    raise exception 'A data de aniversário não pode estar no futuro.';
+  end if;
+
+  if p_valor_oculos is not null and p_valor_oculos < 0 then
+    raise exception 'O valor do óculos não pode ser negativo.';
+  end if;
+
+  if jsonb_typeof(p_comparecimentos) is distinct from 'array' then
+    raise exception 'A lista de comparecimentos é inválida.';
+  end if;
+
+  update public.clientes
+  set data_nascimento = p_data_nascimento,
+      grau = nullif(btrim(p_grau), ''),
+      fez_oculos = p_fez_oculos,
+      valor_oculos = p_valor_oculos,
+      observacoes = nullif(btrim(p_observacoes), '')
+  where id = p_cliente_id;
+
+  if not found then
+    raise exception 'Cliente não encontrado.';
+  end if;
+
+  for v_comparecimento in
+    select value from jsonb_array_elements(p_comparecimentos)
+  loop
+    v_consulta_id := nullif(v_comparecimento->>'id', '')::bigint;
+    if v_consulta_id is null then
+      raise exception 'Uma consulta informada não é válida.';
+    end if;
+
+    v_compareceu := nullif(v_comparecimento->>'compareceu', '')::boolean;
+    update public.consultas
+    set compareceu = v_compareceu
+    where id = v_consulta_id and cliente_id = p_cliente_id;
+
+    if not found then
+      raise exception 'Uma consulta não pertence ao cliente informado.';
+    end if;
+  end loop;
+end;
+$$;
+
+revoke all on function public.salvar_ficha_cliente(bigint,date,text,boolean,numeric,text,jsonb) from public, anon;
+grant execute on function public.salvar_ficha_cliente(bigint,date,text,boolean,numeric,text,jsonb) to authenticated;
 
 -- Função pública: recebe solicitação sem expor tabelas nem dados de outros clientes.
 create or replace function public.agendar_consulta(

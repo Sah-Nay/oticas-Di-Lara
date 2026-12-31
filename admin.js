@@ -38,15 +38,31 @@ document.addEventListener("DOMContentLoaded", () => {
   $("#filterDate").addEventListener("change", loadAppointments);
   $("#statusFilter").addEventListener("change", loadAppointments);
   let clientsCache = [];
+  let activeClientRecord = null;
   $("#clientSearch").addEventListener("input", renderClients);
+  $("#clientsTable").addEventListener("click", event => {
+    const button = event.target.closest("[data-client-record]");
+    if (!button) return;
+    const client = clientsCache.find(c => String(c.id) === button.dataset.clientRecord);
+    if (client) openClientRecord(client);
+  });
+  $("#closeClientRecord").addEventListener("click", () => $("#clientRecordDialog").close());
+  $("#cancelClientRecord").addEventListener("click", () => $("#clientRecordDialog").close());
+  $("#clientRecordDialog").addEventListener("close", () => {
+    activeClientRecord = null;
+    $("#clientRecordForm").reset();
+    $("#clientRecordMessage").textContent = "";
+    $("#clientRecordVisits").innerHTML = "";
+  });
+  $("#clientRecordForm").addEventListener("submit", saveClientRecord);
 
   async function loadDashboard() {
     feedback(adminMessage, "Atualizando dados...");
     const [{ data: appointments, error: aErr }, { data: clients, error: cErr }] = await Promise.all([
       db.from("consultas").select("id,status,data_consulta,horario,servico,clientes(nome,telefone,email)").order("data_consulta", { ascending: true }).order("horario", { ascending: true }),
-      db.from("clientes").select("id,nome,telefone,email,criado_em,consultas(data_consulta,horario,criado_em)").order("criado_em", { ascending: false })
+      db.from("clientes").select("id,nome,telefone,email,data_nascimento,grau,fez_oculos,valor_oculos,observacoes,criado_em,consultas(id,data_consulta,horario,servico,status,compareceu,criado_em)").order("criado_em", { ascending: false })
     ]);
-    if (aErr || cErr) { feedback(adminMessage, "Erro ao carregar dados. Verifique as políticas RLS.", "error"); console.error(aErr || cErr); return; }
+    if (aErr || cErr) { feedback(adminMessage, "Erro ao carregar dados. Verifique as permissões e atualizações do Supabase.", "error"); console.error(aErr || cErr); return; }
     clientsCache = clients || [];
     $("#statScheduled").textContent = appointments.filter(x => x.status === "Agendada").length;
     $("#statConfirmed").textContent = appointments.filter(x => x.status === "Confirmada").length;
@@ -62,18 +78,107 @@ document.addEventListener("DOMContentLoaded", () => {
       const bookings = (c.consultas || []).slice().sort((a, b) =>
         `${a.data_consulta} ${a.horario}`.localeCompare(`${b.data_consulta} ${b.horario}`)
       );
-      const clientCells = `<td>${escapeHTML(c.nome)}</td><td>${escapeHTML(c.telefone)}</td><td>${escapeHTML(c.email || "—")}</td>`;
-      if (!bookings.length) return `<tr>${clientCells}<td>—</td><td>—</td><td>—</td></tr>`;
-      return bookings.map(booking => {
+      if (!bookings.length) {
+        const clientCells = `<td>${escapeHTML(c.nome)}</td><td>${escapeHTML(c.telefone)}</td><td><button type="button" class="button button-outline small-button" data-client-record="${escapeHTML(String(c.id))}" aria-label="Abrir ficha de ${escapeHTML(c.nome)}"><i data-lucide="clipboard-list"></i> Ficha</button></td>`;
+        return `<tr>${clientCells}<td>—</td><td>—</td><td>—</td></tr>`;
+      }
+      const clientCells = `<td rowspan="${bookings.length}">${escapeHTML(c.nome)}</td><td rowspan="${bookings.length}">${escapeHTML(c.telefone)}</td><td rowspan="${bookings.length}"><button type="button" class="button button-outline small-button" data-client-record="${escapeHTML(String(c.id))}" aria-label="Abrir ficha de ${escapeHTML(c.nome)}"><i data-lucide="clipboard-list"></i> Ficha</button></td>`;
+      return bookings.map((booking, index) => {
         const appointmentDate = booking.data_consulta
           ? new Date(`${booking.data_consulta}T12:00:00`).toLocaleDateString("pt-BR")
           : "—";
         const bookedAt = booking.criado_em
           ? new Date(booking.criado_em).toLocaleString("pt-BR")
           : "—";
-        return `<tr>${clientCells}<td>${appointmentDate}</td><td>${escapeHTML(String(booking.horario || "").slice(0,5) || "—")}</td><td>${bookedAt}</td></tr>`;
+        return `<tr>${index === 0 ? clientCells : ""}<td>${appointmentDate}</td><td>${escapeHTML(String(booking.horario || "").slice(0,5) || "—")}</td><td>${bookedAt}</td></tr>`;
       }).join("");
     }).join("") : '<tr><td colspan="6">Nenhum cliente encontrado.</td></tr>';
+    if (window.lucide) lucide.createIcons();
+  }
+  function openClientRecord(client) {
+    activeClientRecord = client;
+    $("#clientRecordTitle").textContent = client.nome;
+    $("#clientRecordContact").textContent = client.telefone;
+    $("#recordBirthday").value = client.data_nascimento || "";
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    $("#recordBirthday").max = today.toISOString().slice(0, 10);
+    $("#recordGlassesMade").value = client.fez_oculos == null ? "" : String(client.fez_oculos);
+    $("#recordPrescription").value = client.grau || "";
+    $("#recordGlassesValue").value = client.valor_oculos == null ? "" : String(client.valor_oculos);
+    $("#recordNotes").value = client.observacoes || "";
+    $("#clientRecordMessage").textContent = "";
+    const bookings = (client.consultas || []).slice().sort((a, b) =>
+      `${a.data_consulta} ${a.horario}`.localeCompare(`${b.data_consulta} ${b.horario}`)
+    );
+    $("#clientRecordVisits").innerHTML = bookings.length
+      ? `<div class="client-visit-list">${bookings.map(booking => {
+          const date = booking.data_consulta
+            ? new Date(`${booking.data_consulta}T12:00:00`).toLocaleDateString("pt-BR")
+            : "Data não informada";
+          const attendance = booking.compareceu == null ? "" : String(booking.compareceu);
+          return `<article class="client-visit">
+            <div><h4>${date} · ${escapeHTML(String(booking.horario || "").slice(0,5))}</h4><p>${escapeHTML(booking.servico || "")} · ${escapeHTML(booking.status || "")}</p></div>
+            <div class="form-group"><label for="attendance-${escapeHTML(String(booking.id))}">Compareceu?</label><select id="attendance-${escapeHTML(String(booking.id))}" data-attendance-id="${escapeHTML(String(booking.id))}"><option value="" ${attendance === "" ? "selected" : ""}>Não informado</option><option value="true" ${attendance === "true" ? "selected" : ""}>Sim</option><option value="false" ${attendance === "false" ? "selected" : ""}>Não</option></select></div>
+          </article>`;
+        }).join("")}</div>`
+      : '<p class="empty-state">Este cliente ainda não possui consultas.</p>';
+    $("#clientRecordDialog").showModal();
+    if (window.lucide) lucide.createIcons();
+  }
+  async function saveClientRecord(event) {
+    event.preventDefault();
+    if (!activeClientRecord) return;
+    const saveButton = $("#saveClientRecord");
+    const birthday = $("#recordBirthday").value;
+    const today = new Date();
+    today.setMinutes(today.getMinutes() - today.getTimezoneOffset());
+    if (birthday && birthday > today.toISOString().slice(0, 10)) {
+      feedback($("#clientRecordMessage"), "A data de aniversário não pode estar no futuro.", "error");
+      return;
+    }
+    const amount = $("#recordGlassesValue").value;
+    const value = amount === "" ? null : Number(amount);
+    if (value !== null && (!Number.isFinite(value) || value < 0 || value > 9999999.99)) {
+      feedback($("#clientRecordMessage"), "Informe um valor válido, igual ou maior que zero.", "error");
+      return;
+    }
+    const comparecimentos = [...$("#clientRecordVisits").querySelectorAll("[data-attendance-id]")].map(select => ({
+      id: Number(select.dataset.attendanceId),
+      compareceu: select.value === "" ? null : select.value === "true"
+    }));
+    saveButton.disabled = true;
+    feedback($("#clientRecordMessage"), "Salvando ficha...");
+    try {
+      const { error } = await db.rpc("salvar_ficha_cliente", {
+        p_cliente_id: activeClientRecord.id,
+        p_data_nascimento: birthday || null,
+        p_grau: $("#recordPrescription").value,
+        p_fez_oculos: $("#recordGlassesMade").value === "" ? null : $("#recordGlassesMade").value === "true",
+        p_valor_oculos: value,
+        p_observacoes: $("#recordNotes").value,
+        p_comparecimentos: comparecimentos
+      });
+      if (error) throw error;
+      Object.assign(activeClientRecord, {
+        data_nascimento: $("#recordBirthday").value || null,
+        grau: $("#recordPrescription").value,
+        fez_oculos: $("#recordGlassesMade").value === "" ? null : $("#recordGlassesMade").value === "true",
+        valor_oculos: value,
+        observacoes: $("#recordNotes").value
+      });
+      comparecimentos.forEach(item => {
+        const booking = (activeClientRecord.consultas || []).find(visit => visit.id === item.id);
+        if (booking) booking.compareceu = item.compareceu;
+      });
+      $("#clientRecordDialog").close();
+      feedback(adminMessage, "Ficha do cliente salva no Supabase.", "success");
+    } catch (error) {
+      feedback($("#clientRecordMessage"), `Não foi possível salvar a ficha: ${error.message || "erro desconhecido"}.`, "error");
+      console.error(error);
+    } finally {
+      saveButton.disabled = false;
+    }
   }
   async function loadAppointments() {
     const date = $("#filterDate").value, status = $("#statusFilter").value;

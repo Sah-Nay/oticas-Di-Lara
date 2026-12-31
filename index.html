@@ -16,8 +16,13 @@
 </head>
 <body>
 <header class="header">
-  <a class="brand" href="#inicio" aria-label="Óticas Di Lara - início">
-    <i data-lucide="glasses"></i><span>DI LARA</span><small>ÓTICAS</small>
+  <a class="brand header-brand" href="#inicio" aria-label="Óticas Di Lara - início">
+    <svg class="brand-glasses" viewBox="0 0 110 70" aria-hidden="true" focusable="false">
+      <circle cx="29" cy="44" r="18"></circle>
+      <circle cx="76" cy="24" r="18"></circle>
+      <path d="M45 37c4-7 9-10 15-6"></path>
+    </svg>
+    <small>ÓTICAS</small><span class="brand-name">Di Lara</span>
   </a>
   <button class="menu-toggle" id="menuToggle" aria-label="Abrir menu" aria-expanded="false"><i data-lucide="menu"></i></button>
   <nav class="nav" id="nav">
@@ -29,8 +34,8 @@
 <main>
 <section class="hero" id="inicio" aria-label="Apresentação">
   <div class="hero-slides" aria-hidden="true">
-    <div class="hero-slide active" style="background-image:url('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=2000&q=90')"></div>
-    <div class="hero-slide" style="background-image:url('https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format&fit=crop&w=2000&q=90')"></div>
+    <div class="hero-slide active" style="background-image:url('https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format')"></div>
+    <div class="hero-slide" style="background-image:url('https://images.unsplash.com/photo-1483985988355-763728e1935b?auto=format')"></div>
   </div>
   <div class="hero-content">
     <span class="eyebrow">ÓTICAS DI LARA</span>
@@ -59,19 +64,19 @@
     <a href="#agendamento" class="button button-outline">Encontre seu estilo <i data-lucide="arrow-right"></i></a>
   </div>
   <div class="collection-grid">
-    <article class="product"><img src="https://images.unsplash.com/photo-1574258495973-f010dfbb5371?auto=format&fit=crop&w=800&q=85" alt="Óculos de armação elegante"><h3>Minimal</h3><p>Leveza e sofisticação.</p></article>
-    <article class="product"><img src="https://images.unsplash.com/photo-1511499767150-a48a237f0083?auto=format&fit=crop&w=800&q=85" alt="Óculos de estilo contemporâneo"><h3>Urban</h3><p>Modernidade em foco.</p></article>
-    <article class="product"><img src="https://images.unsplash.com/photo-1508296695146-257a814070b4?auto=format&fit=crop&w=800&q=85" alt="Óculos de estilo clássico"><h3>Classic</h3><p>Elegância atemporal.</p></article>
+    <article class="product"><img src="imagens/minimalist.png" alt="Óculos de armação elegante"><h3>Minimal</h3><p class="text-vibrant-yellow">Leveza e sofisticação.</p></article>
+    <article class="product"><img src="imagens/urban.png" alt="Óculos de estilo contemporâneo"><h3>Urban</h3><p class="text-vibrant-yellow">Modernidade em foco.</p></article>
+    <article class="product"><img src="imagens/classic.png" alt="Óculos de estilo clássico"><h3>Classic</h3><p class="text-vibrant-yellow">Elegância atemporal.</p></article>
   </div>
 </section>
 
 <section class="appointment" id="agendamento">
-  <div class="appointment-image" role="img" aria-label="Óculos em uma composição de fotografia"></div>
+  <div class="appointment-image"><img src="imagens/modelo.png" alt="Modelo usando óculos"></div>
   <div class="appointment-content">
     <div>
       <span class="eyebrow">AGENDE SEU ATENDIMENTO</span>
       <h2>Seu cuidado visual<br>começa aqui.</h2>
-      <p>Atendimentos somente às quartas-feiras, das 17h às 19h, com horários a cada 20 minutos. Nossa equipe receberá sua solicitação e poderá confirmar o atendimento.</p>
+      <p class="text-vibrant-black">Atendimentos somente às quartas-feiras, das 17h às 19h, com horários a cada 20 minutos. Nossa equipe receberá sua solicitação e poderá confirmar o atendimento.</p>
       <a href="#formulario" class="button button-dark">Solicitar agendamento <i data-lucide="arrow-right"></i></a>
     </div>
     <aside class="appointment-info"><i data-lucide="calendar-clock"></i><h3>Atendimento<br>com hora marcada</h3><p>Consulte os horários disponíveis no formulário.</p></aside>
@@ -82,7 +87,7 @@
   <div class="booking-container">
     <span class="eyebrow">ÓTICAS DI LARA</span>
     <h2>Agende seu atendimento.</h2>
-    <p>Atendimentos somente às quartas-feiras, das 17h às 19h, com horários a cada 20 minutos. Preencha os dados para solicitar.</p>
+    <p class="text-vibrant-yellow">Atendimentos somente às quartas-feiras, das 17h às 19h, com horários a cada 20 minutos. Preencha os dados para solicitar.</p>
     <form id="bookingForm">
       <div class="form-group"><label for="name">Nome completo</label><input id="name" name="name" autocomplete="name" maxlength="120" required placeholder="Seu nome"></div>
       <div class="form-row">
