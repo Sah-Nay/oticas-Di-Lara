@@ -48,7 +48,7 @@ img {
   align-items:center;
   justify-content:space-between;
   gap:25px;
-  background:#04989e;
+  background:#03989e;
   position:relative;
   z-index:5
 }
@@ -84,36 +84,48 @@ img {
   height:68px;
   color:#fff
 }
+.header-brand .brand-mark {
+  position:absolute;
+  top:50%;
+  left:0;
+  display:block;
+  width:100%;
+  aspect-ratio:941 / 386;
+  margin:0;
+  font:inherit;
+  letter-spacing:normal;
+  transform:translateY(-50%)
+}
 .header-brand .brand-glasses {
   position:absolute;
-  top:0;
-  left:0;
-  width:54px;
-  height:40px;
+  top:-5.8%;
+  left:-4.5%;
+  width:45.3%;
+  height:68%;
   max-width:none;
   fill:none;
-  stroke:#ffb300;
-  stroke-width:4;
+  stroke:#ffaf00;
+  stroke-width:1.5;
   stroke-linecap:round
 }
-.header-brand small {
+.header-brand .brand-mark small {
   position:absolute;
-  top:31px;
-  left:43px;
+  top:38%;
+  left:17.1%;
   margin:0;
   color:#fff;
-  font-size:7px;
-  letter-spacing:2.4px;
+  font-size:9px;
+  letter-spacing:2px;
   line-height:1;
   white-space:nowrap
 }
-.header-brand .brand-name {
+.header-brand .brand-mark .brand-name {
   position:absolute;
-  top:39px;
-  left:43px;
+  top:62%;
+  left:17.4%;
   margin:0;
-  font:24px/1 "Playfair Display",serif;
-  letter-spacing:0;
+  font:21px/1 "Playfair Display",serif;
+  letter-spacing:4.8px;
   white-space:nowrap
 }
 .nav {
@@ -486,7 +498,7 @@ img {
   display:flex;
   align-items:center;
   justify-content:space-between;
-  background:#04989e;
+  background:#03989e;
   border-bottom:1px solid var(--line)
 }
 .admin-header-label {
@@ -891,19 +903,20 @@ th {
     height:55px
   }
   .header .header-brand .brand-glasses {
-    width:42px;
-    height:31px
+    width:45.3%;
+    height:68%
   }
-  .header .header-brand small {
-    top:23px;
-    left:32px;
-    font-size:6px;
-    letter-spacing:1.7px
+  .header .header-brand .brand-mark small {
+    top:38%;
+    left:17.1%;
+    font-size:6.5px;
+    letter-spacing:1.44px
   }
-  .header .header-brand .brand-name {
-    top:30px;
-    left:32px;
-    font-size:17px
+  .header .header-brand .brand-mark .brand-name {
+    top:62%;
+    left:17.4%;
+    font-size:15.1px;
+    letter-spacing:3.46px
   }
   .menu-toggle {
     display:block;
@@ -1050,19 +1063,20 @@ th {
     height:55px
   }
   .admin-header .header-brand .brand-glasses {
-    width:42px;
-    height:31px
+    width:45.3%;
+    height:68%
   }
-  .admin-header .header-brand small {
-    top:23px;
-    left:32px;
-    font-size:6px;
-    letter-spacing:1.7px
+  .admin-header .header-brand .brand-mark small {
+    top:38%;
+    left:17.1%;
+    font-size:6.5px;
+    letter-spacing:1.44px
   }
-  .admin-header .header-brand .brand-name {
-    top:30px;
-    left:32px;
-    font-size:17px
+  .admin-header .header-brand .brand-mark .brand-name {
+    top:62%;
+    left:17.4%;
+    font-size:15.1px;
+    letter-spacing:3.46px
   }
   .admin-header-label {
     font-size:9px;
