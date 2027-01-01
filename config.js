@@ -23,7 +23,7 @@ window.DI_LARA_CONFIG = {
   window.diLaraSupabase = window.supabase.createClient(
     cfg.SUPABASE_URL,
     cfg.SUPABASE_ANON_KEY,
-    { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
+    { auth: { storage: window.sessionStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
   );
   console.info("Conexão Supabase inicializada.");
 })();

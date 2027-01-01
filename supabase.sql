@@ -73,58 +73,83 @@ alter table public.consultas enable row level security;
 alter table public.profissionais enable row level security;
 
 -- Nenhuma política pública de leitura/escrita é criada.
--- Profissionais autenticados e ativos podem consultar e gerenciar registros.
+-- Apenas profissionais ativos com sessao MFA (aal2) podem acessar os registros.
 drop policy if exists "profissionais ativos leem cadastro de profissionais" on public.profissionais;
 create policy "profissionais ativos leem cadastro de profissionais"
 on public.profissionais for select to authenticated
-using (auth_user_id = (select auth.uid()) and ativo = true);
+using (
+  auth_user_id = (select auth.uid())
+  and ativo = true
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+);
 
 drop policy if exists "profissionais ativos leem clientes" on public.clientes;
 create policy "profissionais ativos leem clientes"
 on public.clientes for select to authenticated
-using (exists (
-  select 1 from public.profissionais p
-  where p.auth_user_id = (select auth.uid()) and p.ativo = true
-));
+using (
+  exists (
+    select 1 from public.profissionais p
+    where p.auth_user_id = (select auth.uid()) and p.ativo = true
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+);
 
 drop policy if exists "profissionais ativos atualizam clientes" on public.clientes;
 create policy "profissionais ativos atualizam clientes"
 on public.clientes for update to authenticated
-using (exists (
-  select 1 from public.profissionais p
-  where p.auth_user_id = (select auth.uid()) and p.ativo = true
-))
-with check (exists (
-  select 1 from public.profissionais p
-  where p.auth_user_id = (select auth.uid()) and p.ativo = true
-));
+using (
+  exists (
+    select 1 from public.profissionais p
+    where p.auth_user_id = (select auth.uid()) and p.ativo = true
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+)
+with check (
+  exists (
+    select 1 from public.profissionais p
+    where p.auth_user_id = (select auth.uid()) and p.ativo = true
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+);
 
 drop policy if exists "profissionais ativos leem consultas" on public.consultas;
 create policy "profissionais ativos leem consultas"
 on public.consultas for select to authenticated
-using (exists (
-  select 1 from public.profissionais p
-  where p.auth_user_id = (select auth.uid()) and p.ativo = true
-));
+using (
+  exists (
+    select 1 from public.profissionais p
+    where p.auth_user_id = (select auth.uid()) and p.ativo = true
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+);
 
 drop policy if exists "profissionais ativos atualizam consultas" on public.consultas;
 create policy "profissionais ativos atualizam consultas"
 on public.consultas for update to authenticated
-using (exists (
-  select 1 from public.profissionais p
-  where p.auth_user_id = (select auth.uid()) and p.ativo = true
-))
-with check (exists (
-  select 1 from public.profissionais p
-  where p.auth_user_id = (select auth.uid()) and p.ativo = true
-));
+using (
+  exists (
+    select 1 from public.profissionais p
+    where p.auth_user_id = (select auth.uid()) and p.ativo = true
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+)
+with check (
+  exists (
+    select 1 from public.profissionais p
+    where p.auth_user_id = (select auth.uid()) and p.ativo = true
+  )
+  and (select auth.jwt() ->> 'aal') = 'aal2'
+);
 
 -- Privilégios SQL necessários; as políticas RLS continuam limitando as linhas.
+revoke all on public.clientes, public.consultas, public.profissionais
+  from public, anon, authenticated;
 grant select on public.clientes to authenticated;
 grant update (data_nascimento, grau, fez_oculos, valor_oculos, observacoes)
   on public.clientes to authenticated;
 grant select on public.profissionais to authenticated;
-grant select, update on public.consultas to authenticated;
+grant select on public.consultas to authenticated;
+grant update (status, compareceu) on public.consultas to authenticated;
 
 create or replace function public.salvar_ficha_cliente(
   p_cliente_id bigint,
@@ -148,7 +173,7 @@ begin
     select 1
     from public.profissionais p
     where p.auth_user_id = auth.uid() and p.ativo = true
-  ) then
+  ) or (select auth.jwt() ->> 'aal') is distinct from 'aal2' then
     raise exception 'Acesso não autorizado.';
   end if;
 

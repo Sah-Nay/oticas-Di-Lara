@@ -1,25 +1,95 @@
 document.addEventListener("DOMContentLoaded", () => {
   if (window.lucide) lucide.createIcons();
   const $ = s => document.querySelector(s);
+  const adminMain = $(".admin-main");
   const loginPanel = $("#loginPanel"), dashboard = $("#dashboard"), loginForm = $("#loginForm");
   const loginMessage = $("#loginMessage"), adminMessage = $("#adminMessage");
+  const mfaPanel = $("#mfaPanel"), mfaForm = $("#mfaForm"), mfaMessage = $("#mfaMessage");
   const db = window.diLaraSupabase;
+  let mfaFactorId = null;
   $("#adminYear").textContent = new Date().getFullYear();
   $("#filterDate").value = new Date().toISOString().slice(0,10);
 
   function feedback(el, text, type="") { el.textContent = text; el.className = type ? `form-message ${type}` : "form-message"; }
+  function resetMfaPanel() {
+    mfaFactorId = null;
+    mfaForm.reset();
+    $("#mfaSetup").classList.add("hidden");
+    $("#mfaQrCode").removeAttribute("src");
+    $("#mfaSecret").textContent = "";
+    $("#mfaMessage").textContent = "";
+  }
   function technicalEmail(id) {
     const clean = id.trim().toLowerCase().replace(/[^a-z0-9._-]/g, "");
     return `${clean}@${window.DI_LARA_CONFIG.STAFF_LOGIN_DOMAIN}`;
   }
   async function verifyStaff() {
+    const { data: assurance, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) throw assuranceError;
+    if (assurance.currentLevel !== "aal2") return false;
     const { data: { user } } = await db.auth.getUser();
     if (!user) return false;
     const { data, error } = await db.from("profissionais").select("id_profissional,nome,ativo").eq("auth_user_id", user.id).eq("ativo", true).maybeSingle();
-    if (error || !data) { await db.auth.signOut(); return false; }
-    loginPanel.classList.add("hidden"); dashboard.classList.remove("hidden");
+    if (error || !data) {
+      await db.auth.signOut();
+      dashboard.classList.add("hidden");
+      loginPanel.classList.remove("hidden");
+      adminMain.classList.add("login-layout");
+      feedback(loginMessage, "Esta conta não está autorizada como profissional ativo.", "error");
+      return false;
+    }
+    mfaPanel.classList.add("hidden");
+    loginPanel.classList.add("hidden");
+    adminMain.classList.remove("login-layout");
+    dashboard.classList.remove("hidden");
     $("#welcomeText").textContent = `Olá, ${data.nome}. Seu acesso está ativo (${data.id_profissional}).`;
     await loadDashboard(); return true;
+  }
+  async function prepareMfa() {
+    const { data, error } = await db.auth.mfa.listFactors();
+    if (error) throw error;
+    const factors = data.totp || [];
+    const verifiedFactor = factors.find(factor => factor.status === "verified");
+
+    mfaPanel.classList.remove("hidden");
+    loginPanel.classList.add("hidden");
+    $("#mfaSetup").classList.add("hidden");
+    feedback(mfaMessage, "");
+
+    if (verifiedFactor) {
+      mfaFactorId = verifiedFactor.id;
+      $("#mfaDescription").textContent = "Digite o código temporário do seu app autenticador.";
+      return;
+    }
+
+    for (const factor of factors) {
+      const { error: removeError } = await db.auth.mfa.unenroll({ factorId: factor.id });
+      if (removeError) throw removeError;
+    }
+    const { data: enrollment, error: enrollmentError } = await db.auth.mfa.enroll({
+      factorType: "totp",
+      friendlyName: "Óticas Di Lara"
+    });
+    if (enrollmentError) throw enrollmentError;
+
+    mfaFactorId = enrollment.id;
+    $("#mfaDescription").textContent = "Configure um app autenticador, escaneie o QR code e digite o código gerado para ativar a verificação.";
+    $("#mfaQrCode").src = enrollment.totp.qr_code;
+    $("#mfaSecret").textContent = enrollment.totp.secret;
+    $("#mfaSetup").classList.remove("hidden");
+  }
+  async function continueAuthentication() {
+    const { data: { session }, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    if (!session) return;
+
+    const { data: assurance, error: assuranceError } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (assuranceError) throw assuranceError;
+    if (assurance.currentLevel === "aal2") {
+      await verifyStaff();
+      return;
+    }
+    await prepareMfa();
   }
   loginForm.addEventListener("submit", async e => {
     e.preventDefault(); feedback(loginMessage, "");
@@ -29,11 +99,70 @@ document.addEventListener("DOMContentLoaded", () => {
     try {
       const { error } = await db.auth.signInWithPassword({ email: technicalEmail(id), password });
       if (error) throw error;
-      if (!(await verifyStaff())) throw new Error("Este usuário não está cadastrado como profissional ativo.");
-    } catch (err) { feedback(loginMessage, "Não foi possível entrar. Confira o ID, a senha e a autorização do profissional.", "error"); console.error(err); }
+      await continueAuthentication();
+    } catch (err) { feedback(mfaPanel.classList.contains("hidden") ? loginMessage : mfaMessage, "Não foi possível iniciar a verificação em duas etapas. Confira a configuração de MFA no Supabase e tente novamente.", "error"); console.error(err); }
     finally { button.disabled = false; button.innerHTML = 'Entrar no painel <i data-lucide="log-in"></i>'; if (window.lucide) lucide.createIcons(); }
   });
-  $("#logoutButton").addEventListener("click", async () => { await db.auth.signOut(); dashboard.classList.add("hidden"); loginPanel.classList.remove("hidden"); loginForm.reset(); });
+  mfaForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!mfaFactorId) { feedback(mfaMessage, "Não há um fator de autenticação ativo. Saia e tente entrar novamente.", "error"); return; }
+    const button = $("#mfaSubmit");
+    button.disabled = true;
+    button.textContent = "Verificando...";
+    feedback(mfaMessage, "");
+    try {
+      const { error } = await db.auth.mfa.challengeAndVerify({
+        factorId: mfaFactorId,
+        code: $("#mfaCode").value.trim()
+      });
+      if (error) throw error;
+    } catch (error) {
+      feedback(mfaMessage, "Código inválido ou expirado. Confira o app autenticador e tente novamente.", "error");
+      console.error(error);
+      button.disabled = false;
+      button.textContent = "Verificar código";
+      return;
+    }
+    resetMfaPanel();
+    mfaPanel.classList.add("hidden");
+    try {
+      if (!(await verifyStaff()) && loginPanel.classList.contains("hidden")) {
+        const { error } = await db.auth.signOut();
+        if (error) console.error(error);
+        loginPanel.classList.remove("hidden");
+        adminMain.classList.add("login-layout");
+        feedback(loginMessage, "Esta conta não está autorizada como profissional ativo.", "error");
+      }
+    } catch (error) {
+      const { error: signOutError } = await db.auth.signOut();
+      if (signOutError) console.error(signOutError);
+      loginPanel.classList.remove("hidden");
+      adminMain.classList.add("login-layout");
+      feedback(loginMessage, "Não foi possível carregar o painel depois da verificação. Entre novamente.", "error");
+      console.error(error);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Verificar código";
+    }
+  });
+  $("#mfaBackButton").addEventListener("click", async () => {
+    const { error } = await db.auth.signOut();
+    if (error) { feedback(mfaMessage, "Não foi possível encerrar a sessão.", "error"); console.error(error); return; }
+    resetMfaPanel();
+    mfaPanel.classList.add("hidden");
+    loginPanel.classList.remove("hidden");
+    loginForm.reset();
+  });
+  $("#logoutButton").addEventListener("click", async () => {
+    const { error } = await db.auth.signOut();
+    if (error) { feedback(adminMessage, "Não foi possível encerrar a sessão.", "error"); console.error(error); return; }
+    dashboard.classList.add("hidden");
+    mfaPanel.classList.add("hidden");
+    loginPanel.classList.remove("hidden");
+    adminMain.classList.add("login-layout");
+    loginForm.reset();
+    resetMfaPanel();
+  });
   $("#refreshButton").addEventListener("click", loadDashboard);
   $("#filterDate").addEventListener("change", loadAppointments);
   $("#statusFilter").addEventListener("change", loadAppointments);
@@ -209,5 +338,8 @@ document.addEventListener("DOMContentLoaded", () => {
   }
   function statusClass(s) { return ({ "Agendada":"scheduled", "Confirmada":"confirmed", "Concluída":"done", "Cancelada":"cancelled" })[s] || "scheduled"; }
   function escapeHTML(value) { return String(value).replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" })[ch]); }
-  if (db) db.auth.getSession().then(({ data }) => { if (data.session) verifyStaff(); });
+  if (db) continueAuthentication().catch(error => {
+    feedback(mfaPanel.classList.contains("hidden") ? loginMessage : mfaMessage, "Não foi possível validar a sessão. Entre novamente.", "error");
+    console.error(error);
+  });
 });

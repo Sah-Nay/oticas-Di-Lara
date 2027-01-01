@@ -231,7 +231,7 @@ img {
 .hero h1,.collection-intro h2,.appointment h2,.booking-container h2,.login-card h1,.dashboard h1 {
   font:400 clamp(40px,5.2vw,68px)/1.05 "Playfair Display",serif;
   letter-spacing:-1.5px;
-  margin:18px 0
+  margin:18px 0;
 }
 .hero p {
   font-size:16px;
@@ -490,6 +490,8 @@ img {
 }
 .admin-body {
   min-height:100vh;
+  display:flex;
+  flex-direction:column;
   background:#c2e9e9;
 }
 .admin-header {
@@ -519,14 +521,27 @@ img {
   padding:0 22px 50px;
   background: #04989e;
 }
+.admin-main.login-layout {
+  flex:1;
+  display:grid;
+  place-items:center;
+  width:100%;
+  max-width:none;
+  margin:0 auto;
+  padding:24px 22px;
+}
 .login-card {
   max-width:460px;
   margin:55px auto;
-  background:#fefff4;
+  background:#2a979c;
   padding:38px;
   border:1px solid var(--line);
   border-radius:10px;
-  box-shadow:0 12px 35px #30271a0b
+  box-shadow:0 12px 35px #0f535762
+}
+.admin-main.login-layout .login-card {
+  width:min(460px,100%);
+  margin:0
 }
 .login-card h1,.dashboard h1 {
   font-size:38px;
@@ -541,6 +556,29 @@ img {
   margin-top:20px;
   font-size:11px!important;
   line-height:1.6
+}
+.mfa-setup {
+  margin:20px 0;
+  font-size:13px;
+  line-height:1.6
+}
+.mfa-setup img {
+  display:block;
+  width:min(220px,100%);
+  height:auto;
+  margin:16px auto;
+  background:#fff;
+  border:8px solid #fff
+}
+.mfa-setup code {
+  display:block;
+  margin-top:6px;
+  overflow-wrap:anywhere;
+  font-size:12px
+}
+#mfaBackButton {
+  width:100%;
+  margin-top:12px
 }
 .hidden {
   display:none!important
@@ -1085,6 +1123,10 @@ th {
   .admin-main {
     margin:25px auto;
     padding:0 13px 35px
+  }
+  .admin-main.login-layout {
+    margin:0 auto;
+    padding:18px 13px
   }
   .login-card {
     padding:25px;
